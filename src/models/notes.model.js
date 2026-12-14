@@ -1,10 +1,9 @@
 import mongoose, { Schema } from "mongoose";
-import { type } from "os";
 
 const projectNoteSchema = new Schema({
     project: {
         type: Schema.Types.ObjectId,
-        ref = "Project",
+        ref: "Project",
         required: true
     },
     createdBy: {

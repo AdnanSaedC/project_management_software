@@ -33,14 +33,15 @@ app.use(
     cors({
         origin: process.env.CORS_ORIGIN || "http://localhost:3000",
         credentials: true,
-        methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allowedHeaders: ["Content-Type", "Authorization"],
     }),
 );
 
 import healthCheckFromRouterFolder from "./routes/healthcheck.route.js"
+
 //routing allowed
-app.use("/api/v1/healthcheck",healthCheckFromRouterFolder)
+app.use("/api/v1/healthcheck", healthCheckFromRouterFolder)
 //look here we are using app.use 
 /**because we want to attach everything after this base url(api/v1/...)
  * if we do it here then we have to write api/v1... multiple times which we dont want
@@ -54,9 +55,67 @@ app.use("/api/v1/healthcheck",healthCheckFromRouterFolder)
 
 
 import authRoute from "../src/routes/auth.route.js"
-app.use("/api/v1/auth",authRoute);
+app.use("/api/v1/auth", authRoute);
+
+import projectRouter from "./routes/project.route.js"
+app.use("/api/v1/project", projectRouter)
+
+import taskRouter from "./routes/task.route.js"
+app.use("/api/v1/tasks", taskRouter);
+
+import notesRouter from "./routes/notes.route.js"
+app.use("/api/v1/notes", notesRouter);
+
 app.get("/", (req, res) => {
     res.send("Hello World!");
+});
+
+// unknown route -> JSON 404 instead of express default HTML
+app.use((req, res) => {
+    res.status(404).json({
+        statusCode: 404,
+        success: false,
+        message: `Route not found: ${req.method} ${req.originalUrl}`,
+        data: null,
+        errors: [],
+    });
+});
+
+// global error handler. without this every thrown ApiError becomes an HTML 500
+app.use((err, req, res, next) => {
+    let statusCode = err.statusCode || 500;
+    let message = err.message || "Internal server error";
+    let errors = err.errors || [];
+
+    // mongoose duplicate key (e.g. same project name or email)
+    if (err.code === 11000) {
+        statusCode = 409;
+        message = `Duplicate value for: ${Object.keys(err.keyValue || {}).join(", ")}`;
+    }
+    // mongoose schema validation
+    if (err.name === "ValidationError") {
+        statusCode = 400;
+        errors = Object.values(err.errors || {}).map((e) => ({ [e.path]: e.message }));
+    }
+    // invalid object id in a url param
+    if (err.name === "CastError") {
+        statusCode = 400;
+        message = `Invalid value for: ${err.path}`;
+    }
+    // new mongoose.Types.ObjectId("bad") throws a BSONError before mongoose can wrap it
+    if (err.name === "BSONError" || err.name === "BSONTypeError") {
+        statusCode = 400;
+        message = "Invalid id in request";
+    }
+
+    return res.status(statusCode).json({
+        statusCode,
+        success: false,
+        message,
+        data: null,
+        errors,
+        stack: process.env.NODE_ENV === "production" ? undefined : err.stack,
+    });
 });
 
 

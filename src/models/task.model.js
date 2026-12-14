@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import { AvailableTaskStatus, TaskStatusEnum } from "../utils/constant";
+import { AvailableTaskStatus, TaskStatusEnum } from "../utils/constant.js";
 
 const taskSchema = new Schema({
     title: {
@@ -22,7 +22,7 @@ const taskSchema = new Schema({
     },
     status: {
         type: String,
-        enum: AvailableTaskStatues,
+        enum: AvailableTaskStatus,
         default: TaskStatusEnum.TODO,
     },
     attachments: {
@@ -37,4 +37,4 @@ const taskSchema = new Schema({
     }
 }, { timestamps: true })
 
-export const Taks = mongoose.model("Task", taskSchema);
+export const Task = mongoose.model("Task", taskSchema);

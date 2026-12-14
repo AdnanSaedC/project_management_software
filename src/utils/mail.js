@@ -4,6 +4,13 @@ import nodemailer from "nodemailer";
 
 
 const sendEmail = async (options)=>{
+    // if SMTP is not configured (e.g. local development) don't break the request,
+    // just print the link that would normally be emailed
+    if(!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS){
+        console.log("SMTP not configured, skipping email. Content:", JSON.stringify(options.mailgenContent));
+        return;
+    }
+
     //you need a mailgen object
     const mailgenarator = new Mailgen({
         theme: "default",
@@ -19,16 +26,16 @@ const sendEmail = async (options)=>{
     const htmlText = mailgenarator.generate(options.mailgenContent);
     //actual message
     const transporter = nodemailer.createTransport({
-        host : process.env.MAILGEN_SMTP_host,
-        port : process.env.MAILGEN_SMTP_port,
+        host : process.env.SMTP_HOST,
+        port : Number(process.env.SMTP_PORT) || 587,
         auth:{
-            user: process.env.MAILGEN_SMTP_user,
-            pass: process.env.MAILGEN_SMTP_pass
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASS
         }
         //the one which is going to transport
     })
     const mail = {
-        from : "mail@gmail.com",
+        from : process.env.MAIL_FROM || process.env.SMTP_USER,
         to : options.email,
         subject: options.subject,
         text: plainText ,

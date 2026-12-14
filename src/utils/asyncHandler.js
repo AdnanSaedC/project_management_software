@@ -12,11 +12,12 @@
 if next() is called likem this control goes to next middleware
 **/
 
-const asyncHandler = (requestHandler)=>{
-    return (req,res,next)=>{
-        Promise.resolve(requestHandler(req,res,next))
-        .catch((err)=>next(err))
+// express will provide trhose 3 parameters
+const asyncHandler = (requestHandler) => {
+    return (req, res, next) => {
+        Promise.resolve(requestHandler(req, res, next))
+            .catch((err) => next(err))
     }
 }
 
-export {asyncHandler};
+export { asyncHandler };

@@ -1,0 +1,1349 @@
+{
+    "info": {
+        "name": "Project Management API",
+        "description": "Complete Postman collection for this Express + MongoDB project management API.\n\n## Quick start\n1. Start the server (`npm run dev`) and make sure MongoDB is running.\n2. Check that the `baseUrl` collection variable is `http://localhost:3000` (adjust if you use another port).\n3. Run the requests in order from top to bottom, or use the Collection Runner:\n   - **Register User** -> **Login** (tokens are saved automatically)\n   - **Create Project** (projectId saved automatically)\n   - **Register Second User** -> **Add Member To Project** (memberUserId saved)\n   - **Create Task** (taskId saved) -> **Create Subtask** (subTaskId saved)\n   - **Create Note** (noteId saved)\n4. All secured requests inherit a Bearer token from the collection's Auth tab (`{{accessToken}}`).\n\n## Variables that auto-fill\n`accessToken`, `refreshToken`, `userId`, `memberUserId`, `projectId`, `taskId`, `subTaskId`, `noteId`.\n\n## Manual variables\n`verificationToken` and `resetToken` come from email links. In local dev, if SMTP is not configured, copy the token from the server log/database.\n\n## Notes\n- The API wraps responses as `{ statusCode, success, message, data, errors }`.\n- Task create/update are `multipart/form-data` because they accept file attachments.\n- The collection uses Bearer auth, so browser cookies are not required.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "auth": {
+        "type": "bearer",
+        "bearer": [
+            {
+                "key": "token",
+                "value": "{{accessToken}}",
+                "type": "string"
+            }
+        ]
+    },
+    "variable": [
+        {
+            "key": "baseUrl",
+            "value": "http://localhost:3000",
+            "type": "string"
+        },
+        {
+            "key": "stamp",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "accessToken",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "refreshToken",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "userId",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "memberUserId",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "projectId",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "taskId",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "subTaskId",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "noteId",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "verificationToken",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "resetToken",
+            "value": "",
+            "type": "string"
+        }
+    ],
+    "item": [
+        {
+            "name": "0. Health & Misc",
+            "description": "Unauthenticated sanity checks.",
+            "item": [
+                {
+                    "name": "Health Check",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/healthcheck",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "healthcheck"
+                            ]
+                        },
+                        "description": "Basic server/database health endpoint."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Root",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": []
+                        },
+                        "description": "Returns the plain-text `Hello World!` message."
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "1. Auth",
+            "description": "Register -> login flow. The login request automatically saves `accessToken` and `refreshToken` into collection variables, so every secured request works without copy/paste. Register uses a timestamp (`{{stamp}}`) so you can re-run it without duplicate-user errors.",
+            "item": [
+                {
+                    "name": "Register User (admin)",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/auth/register",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "register"
+                            ]
+                        },
+                        "description": "Creates the demo admin account. Email/username get a unique timestamp suffix (`{{stamp}}`) so the request can be re-run safely. Password: `Password123`.\n\nAfter registering you still need to click **Login** to get a token.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"admin{{stamp}}@demo.com\",\n  \"username\": \"admin{{stamp}}\",\n  \"password\": \"Password123\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "// unique suffix so registering twice does not hit the duplicate check",
+                                    "const stamp = Date.now().toString().slice(-6);",
+                                    "pm.collectionVariables.set('stamp', stamp);"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "const body = pm.response.json();",
+                                    "if (body?.data?.user?._id) {",
+                                    "    pm.collectionVariables.set('userId', body.data.user._id);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Register Second User (member)",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/auth/register",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "register"
+                            ]
+                        },
+                        "description": "Registers a second account used by the project-member endpoints. Uses the same `{{stamp}}` as the admin account, so the emails never collide.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"member{{stamp}}@demo.com\",\n  \"username\": \"member{{stamp}}\",\n  \"password\": \"Password123\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "prerequest",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "// if this folder is run on its own, make sure a stamp exists",
+                                    "if (!pm.collectionVariables.get('stamp')) {",
+                                    "    pm.collectionVariables.set('stamp', Date.now().toString().slice(-6));",
+                                    "}"
+                                ]
+                            }
+                        },
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "const body = pm.response.json();",
+                                    "if (body?.data?.user?._id) {",
+                                    "    pm.collectionVariables.set('memberUserId', body.data.user._id);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Login",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/auth/login",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "login"
+                            ]
+                        },
+                        "description": "Logs in with the demo admin account and stores `accessToken` + `refreshToken` in collection variables. Run this after **Register User**.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"admin{{stamp}}@demo.com\",\n  \"password\": \"Password123\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "const body = pm.response.json();",
+                                    "if (body?.data?.accessToken) {",
+                                    "    pm.collectionVariables.set('accessToken', body.data.accessToken);",
+                                    "    pm.collectionVariables.set('refreshToken', body.data.refreshToken);",
+                                    "}",
+                                    "if (body?.data?.user?._id) {",
+                                    "    pm.collectionVariables.set('userId', body.data.user._id);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Current User",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/auth/current-user",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "current-user"
+                            ]
+                        },
+                        "description": "Returns the logged-in user (requires a valid access token). The same route also accepts POST."
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Refresh Access Token",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/auth/refresh-token",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "refresh-token"
+                            ]
+                        },
+                        "description": "Exchanges the stored refresh token for a new access token. The test script overwrites `accessToken` and `refreshToken` with the new values.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "if (body?.data?.accessToken) {",
+                                    "    pm.collectionVariables.set('accessToken', body.data.accessToken);",
+                                    "    pm.collectionVariables.set('refreshToken', body.data.refreshToken);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Verify Email",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/auth/verify-email/{{verificationToken}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "verify-email",
+                                "{{verificationToken}}"
+                            ]
+                        },
+                        "description": "Opens/confirms the email-verification token from the verification email. In local dev, when SMTP is not configured, copy the `unhashedToken` from the server log/DB into the `verificationToken` collection variable first. The same URL also accepts POST."
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Resend Email Verification",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/auth/resend-email-verification",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "resend-email-verification"
+                            ]
+                        },
+                        "description": "Sends a fresh verification email to the logged-in user (fails with 409 if the email is already verified)."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Forgot Password",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/auth/forgot-password",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "forgot-password"
+                            ]
+                        },
+                        "description": "Sends a password-reset email. In local dev without SMTP the mail is skipped; use the token from the server log/DB in the `resetToken` variable below.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"admin{{stamp}}@demo.com\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Reset Password",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/auth/reset-password/{{resetToken}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "reset-password",
+                                "{{resetToken}}"
+                            ]
+                        },
+                        "description": "Sets a new password using the token from the reset email. Put the token in the `resetToken` collection variable. This changes the demo password, so update the Login request afterwards if you reset it.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"newPassword\": \"NewPassword123\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Change Current Password",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/auth/change-password",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "change-password"
+                            ]
+                        },
+                        "description": "Changes the password of the logged-in user. Requires `oldPassword` and `newPassword`.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"oldPassword\": \"Password123\",\n  \"newPassword\": \"Password1234\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Logout",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/auth/logout",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "auth",
+                                "logout"
+                            ]
+                        },
+                        "description": "Clears the refresh token on the server and removes the stored tokens from the collection."
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.collectionVariables.set('accessToken', '');",
+                                    "pm.collectionVariables.set('refreshToken', '');"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "2. Projects",
+            "description": "Project CRUD plus member management. Requires login. `projectId` is filled automatically when you run **Create Project** or **Get Projects**.",
+            "item": [
+                {
+                    "name": "Get My Projects",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/project",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "project"
+                            ]
+                        },
+                        "description": "Lists every project the logged-in user is a member of, with member count and the user's role. Stores the first project id in `projectId` if it is empty."
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "const first = body?.data?.[0]?.project?._id;",
+                                    "if (!pm.collectionVariables.get('projectId') && first) {",
+                                    "    pm.collectionVariables.set('projectId', first);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Create Project",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/project",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "project"
+                            ]
+                        },
+                        "description": "Creates a project. The creator automatically becomes the project `admin`. `name` must be unique and both `name` and `description` are required. The new id is saved to `projectId`.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Demo Project {{stamp}}\",\n  \"description\": \"A demo project created from the Postman collection\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                                    "const body = pm.response.json();",
+                                    "if (body?.data?._id) {",
+                                    "    pm.collectionVariables.set('projectId', body.data._id);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Project By Id",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/project/{{projectId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "project",
+                                "{{projectId}}"
+                            ]
+                        },
+                        "description": "Returns one project. You must be a member of it."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Update Project",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/project/{{projectId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "project",
+                                "{{projectId}}"
+                            ]
+                        },
+                        "description": "Renames/updates the project. Only a project `admin` can do this. Both `name` and `description` are required by the validator.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Demo Project {{stamp}} (updated)\",\n  \"description\": \"Updated project description\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Delete Project",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/project/{{projectId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "project",
+                                "{{projectId}}"
+                            ]
+                        },
+                        "description": "Deletes the project and its members, tasks, subtasks and notes. Only a project `admin` can do this. Use a throwaway project for testing."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get Project Members",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/project/{{projectId}}/members",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "project",
+                                "{{projectId}}",
+                                "members"
+                            ]
+                        },
+                        "description": "Lists project members with their user profile and role (`admin`, `project_admin`, `member`)."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Add Member To Project",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/project/{{projectId}}/members",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "project",
+                                "{{projectId}}",
+                                "members"
+                            ]
+                        },
+                        "description": "Adds the second demo user (created in the Auth folder) to the project. The test script saves that user's id to `memberUserId`, which is used by the update/remove endpoints. Role must be `admin`, `project_admin` or `member`.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"member{{stamp}}@demo.com\",\n  \"role\": \"member\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                                    "const body = pm.response.json();",
+                                    "if (body?.data?.user) {",
+                                    "    pm.collectionVariables.set('memberUserId', body.data.user);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Update Member Role",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/project/{{projectId}}/members/{{memberUserId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "project",
+                                "{{projectId}}",
+                                "members",
+                                "{{memberUserId}}"
+                            ]
+                        },
+                        "description": "Changes a member's project role. Only a project `admin` can do this. NOTE: the body field is `newRole` (not `role`).",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"newRole\": \"project_admin\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Remove Member",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/project/{{projectId}}/members/{{memberUserId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "project",
+                                "{{projectId}}",
+                                "members",
+                                "{{memberUserId}}"
+                            ]
+                        },
+                        "description": "Removes the member identified by `memberUserId` from the project. Only a project `admin` can do this."
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "3. Tasks",
+            "description": "Task CRUD. Task URLs always include the project id. Create/Update accept `multipart/form-data` because they support up to 5 file `attachments`. The id of a created task is saved to `taskId` automatically.",
+            "item": [
+                {
+                    "name": "Get Tasks",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/tasks/{{projectId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "tasks",
+                                "{{projectId}}"
+                            ]
+                        },
+                        "description": "Lists all tasks in the project (assigned user populated with username/fullName/avatar). Stores the first task id in `taskId` if it is empty."
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const body = pm.response.json();",
+                                    "const first = body?.data?.[0]?._id;",
+                                    "if (!pm.collectionVariables.get('taskId') && first) {",
+                                    "    pm.collectionVariables.set('taskId', first);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Create Task",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/tasks/{{projectId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "tasks",
+                                "{{projectId}}"
+                            ]
+                        },
+                        "description": "Creates a task. Requires project `admin` or `project_admin`. Body is multipart/form-data: `title` is required; `description`, `status` and `assignedTo` are optional; `attachments` accepts up to 5 files (max 1 MB each). The `assignedTo` and file rows are disabled by default: enable them and fill in a value/file to test assignment/upload. Status: `todo`, `in_progress`, `done`.",
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "title",
+                                    "value": "Design login page",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "description",
+                                    "value": "Build the login screen with email + password validation",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "status",
+                                    "value": "todo",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "assignedTo",
+                                    "value": "{{memberUserId}}",
+                                    "type": "text",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "attachments",
+                                    "type": "file",
+                                    "src": [],
+                                    "disabled": true
+                                }
+                            ]
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                                    "const body = pm.response.json();",
+                                    "if (body?.data?._id) {",
+                                    "    pm.collectionVariables.set('taskId', body.data._id);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Task By Id",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/tasks/{{projectId}}/t/{{taskId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "tasks",
+                                "{{projectId}}",
+                                "t",
+                                "{{taskId}}"
+                            ]
+                        },
+                        "description": "Returns one task with the assigned user and all of its subtasks populated."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Update Task",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/tasks/{{projectId}}/t/{{taskId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "tasks",
+                                "{{projectId}}",
+                                "t",
+                                "{{taskId}}"
+                            ]
+                        },
+                        "description": "Updates a task. Requires project `admin` or `project_admin`. Body is multipart/form-data; `title` is required by the validator. Setting new `attachments` replaces the existing ones, omitting files keeps the old attachments. Status: `todo`, `in_progress`, `done`.",
+                        "body": {
+                            "mode": "formdata",
+                            "formdata": [
+                                {
+                                    "key": "title",
+                                    "value": "Design login page (updated)",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "description",
+                                    "value": "Updated task description",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "status",
+                                    "value": "in_progress",
+                                    "type": "text"
+                                },
+                                {
+                                    "key": "assignedTo",
+                                    "value": "{{memberUserId}}",
+                                    "type": "text",
+                                    "disabled": true
+                                },
+                                {
+                                    "key": "attachments",
+                                    "type": "file",
+                                    "src": [],
+                                    "disabled": true
+                                }
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Delete Task",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/tasks/{{projectId}}/t/{{taskId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "tasks",
+                                "{{projectId}}",
+                                "t",
+                                "{{taskId}}"
+                            ]
+                        },
+                        "description": "Deletes the task and its subtasks. Requires project `admin` or `project_admin`."
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "4. Subtasks",
+            "description": "Subtasks hang off a task. Create goes through /tasks/:projectId/t/:taskId/subtasks, while update/delete use /tasks/:projectId/st/:subTaskId. The created id is saved to `subTaskId`.",
+            "item": [
+                {
+                    "name": "Create Subtask",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/tasks/{{projectId}}/t/{{taskId}}/subtasks",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "tasks",
+                                "{{projectId}}",
+                                "t",
+                                "{{taskId}}",
+                                "subtasks"
+                            ]
+                        },
+                        "description": "Creates a subtask on the task. Requires project `admin`/`project_admin` or being the task assignee. `title` is required.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"title\": \"Wireframe the login form\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                                    "const body = pm.response.json();",
+                                    "if (body?.data?._id) {",
+                                    "    pm.collectionVariables.set('subTaskId', body.data._id);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Update Subtask",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/tasks/{{projectId}}/st/{{subTaskId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "tasks",
+                                "{{projectId}}",
+                                "st",
+                                "{{subTaskId}}"
+                            ]
+                        },
+                        "description": "Updates a subtask. The creator, project `admin` or `project_admin` may do this. Both fields are optional; `isCompleted` must be a boolean.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"title\": \"Wireframe the login form (done)\",\n  \"isCompleted\": true\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Delete Subtask",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/tasks/{{projectId}}/st/{{subTaskId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "tasks",
+                                "{{projectId}}",
+                                "st",
+                                "{{subTaskId}}"
+                            ]
+                        },
+                        "description": "Deletes a subtask. The creator, project `admin` or `project_admin` may do this."
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "5. Notes",
+            "description": "Project-scoped notes. Listing notes and creating a note requires access to the project: the project creator (project `admin`) is always allowed, `project_admin` is always allowed, and a plain `member` is allowed; a non-member gets 403 and an unknown project id gets 404. Reading, updating or deleting a single note requires being the note creator, a project `admin` or a `project_admin`. The created note id is saved to `noteId`.",
+            "item": [
+                {
+                    "name": "Get Notes",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/notes/{{projectId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "notes",
+                                "{{projectId}}"
+                            ]
+                        },
+                        "description": "Lists project notes, newest first, with the creator populated. You must be a member of the project (403 otherwise). Stores the first note id in `noteId` if it is empty."
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "const body = pm.response.json();",
+                                    "const first = body?.data?.[0]?._id;",
+                                    "if (!pm.collectionVariables.get('noteId') && first) {",
+                                    "    pm.collectionVariables.set('noteId', first);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Create Note",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/notes/{{projectId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "notes",
+                                "{{projectId}}"
+                            ]
+                        },
+                        "description": "Creates a note in the project. `content` is required, and the logged in user must be a member of the project (403 otherwise).",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"content\": \"Kickoff notes: scope, milestones and owners agreed in the first meeting.\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                                    "const body = pm.response.json();",
+                                    "if (body?.data?._id) {",
+                                    "    pm.collectionVariables.set('noteId', body.data._id);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Get Note By Id",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/notes/{{projectId}}/{{noteId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "notes",
+                                "{{projectId}}",
+                                "{{noteId}}"
+                            ]
+                        },
+                        "description": "Returns one note, scoped to the project."
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "const body = pm.response.json();",
+                                    "if (body?.data?._id) {",
+                                    "    pm.collectionVariables.set('noteId', body.data._id);",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Update Note",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/notes/{{projectId}}/{{noteId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "notes",
+                                "{{projectId}}",
+                                "{{noteId}}"
+                            ]
+                        },
+                        "description": "Replaces the note's content. `content` is required. The creator, a project `admin` or a `project_admin` may do this.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"content\": \"Updated kickoff notes: scope and milestones changed after review.\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "const body = pm.response.json();",
+                                    "pm.test('Content was updated', () => pm.expect(body?.data?.content).to.include('Updated kickoff notes'));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Delete Note",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/api/v1/notes/{{projectId}}/{{noteId}}",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "api",
+                                "v1",
+                                "notes",
+                                "{{projectId}}",
+                                "{{noteId}}"
+                            ]
+                        },
+                        "description": "Deletes the note from the project. The creator, a project `admin` or a `project_admin` may do this."
+                    },
+                    "response": [],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                                    "pm.collectionVariables.set('noteId', '');"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

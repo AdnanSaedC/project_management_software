@@ -1,15 +1,11 @@
 //you have import everything on the top
-import dotenv from "dotenv";
+// "dotenv/config" has to be the FIRST import, otherwise app.js is evaluated
+// before .env is loaded and process.env.CORS_ORIGIN etc. are undefined
+import "dotenv/config";
 import connectDB from "./db/index.js";
-dotenv.config({
-    path: "../.env",
-});
-
 import app from "./app.js";
 
 const port = process.env.PORT || 3000;
-
-
 
 connectDB()
     .then(() => {
